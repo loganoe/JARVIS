@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Jarvis — Voice Assistant</title>
+<style>
+  :root{
+    --bg:#0f1116;
+    --panel:#141821;
+    --panel-2:#181c24;
+    --text:#e6e6e6;
+    --muted:#a8b0c0;
+    --accent:#5ac8fa;
+    --accent-2:#8d57ff;
+    --danger:#ff5d5d;
+    --ok:#4cd964;
+    --border:rgba(255,255,255,0.08);
+    --shadowA:0 0 30px rgba(90,200,250,0.25);
+    --shadowB:0 0 70px rgba(90,200,250,0.15);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Inter, Arial, "Noto Sans", "Apple Color Emoji","Noto Color Emoji";
+    color:var(--text);
+    background:
+      radial-gradient(1200px 800px at 80% -10%, rgba(138,86,255,0.18), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgba(90,200,250,0.12), transparent 60%),
+      var(--bg);
+    display:flex;
+    overflow:hidden;
+  }
+
+  /* Sidebar */
+  .sidebar{
+    width:270px;
+    background:linear-gradient(180deg, #131723, #0f1116);
+    border-right:1px solid var(--border);
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:20px 14px;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; border-radius:12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0));
+    border:1px solid var(--border);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+    margin-bottom:18px;
+  }
+  .brand .logo{
+    width:34px; height:34px; border-radius:10px;
+    background:
+      radial-gradient(60% 60% at 30% 30%, rgba(90,200,250,0.85), transparent 60%),
+      radial-gradient(60% 60% at 70% 70%, rgba(141,87,255,0.7), transparent 60%),
+      #0c0f15;
+    box-shadow:0 0 18px rgba(141,87,255,0.25), 0 0 24px rgba(90,200,250,0.25);
+  }
+  .brand .title{
+    font-weight:600; letter-spacing:1px;
+  }
+
+  .nav{
+    display:flex; flex-direction:column; gap:6px; padding:8px;
+  }
+  .nav-btn{
+    appearance:none; border:none; background:transparent; color:var(--muted);
+    text-align:left; width:100%; cursor:pointer; padding:12px 12px; border-radius:12px;
+    display:flex; align-items:center; gap:10px; font-size:15px;
+    transition:transform .05s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
+    border:1px solid transparent;
+  }
+  .nav-btn:hover{ background:rgba(255,255,255,0.04); color:#fff; }
+  .nav-btn.active{
+    color:#fff; background:linear-gradient(180deg, rgba(90,200,250,0.11), rgba(141,87,255,0.10));
+    border:1px solid rgba(90,200,250,0.25);
+    box-shadow: inset 0 0 24px rgba(90,200,250,0.12);
+  }
+  .nav-btn .dot{
+    width:8px; height:8px; border-radius:999px; background:var(--muted); opacity:.6;
+  }
+  .nav-btn.active .dot{ background:var(--accent); opacity:1; }
+
+  .account{
+    border-top:1px solid var(--border); padding:16px 10px 6px;
+  }
+  .acct-card{
+    border:1px solid var(--border); border-radius:12px; padding:12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0));
+  }
+  .acct-name{ font-weight:600; margin-bottom:6px; }
+  .acct-row{ display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .signout{
+    appearance:none; border:none; border-radius:10px;
+    background:rgba(255,93,93,0.12); color:#ffdede; padding:10px 12px; cursor:pointer;
+    transition:filter .2s ease, background .2s ease;
+  }
+  .signout:hover{ filter:brightness(1.1); background:rgba(255,93,93,0.18); }
+
+  /* Main area */
+  .main{
+    flex:1; display:flex; flex-direction:column; min-width:0;
+  }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:16px 22px; border-bottom:1px solid var(--border);
+    backdrop-filter:saturate(120%) blur(6px);
+    background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0));
+  }
+  .top-left{ display:flex; align-items:center; gap:10px; }
+  .top-title{ font-size:18px; font-weight:600; }
+  .status-pill{
+    font-size:12px; padding:6px 10px; border-radius:999px;
+    border:1px solid rgba(90,200,250,0.35);
+    color:#cfefff; background:rgba(90,200,250,0.12);
+  }
+  .mic-btn{
+    appearance:none; border:none; border-radius:12px; padding:10px 14px; cursor:pointer;
+    color:#e8e8e8; background:linear-gradient(180deg, rgba(141,87,255,0.14), rgba(90,200,250,0.10));
+    border:1px solid rgba(141,87,255,0.35);
+    transition:transform .05s ease, filter .2s ease;
+  }
+  .mic-btn:active{ transform:translateY(1px); }
+  .content{
+    flex:1; overflow:auto; padding:22px; display:grid; grid-template-columns:1fr; gap:18px;
+  }
+  .panel{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px; box-shadow:0 15px 30px rgba(0,0,0,0.25);
+  }
+  .panel h2{ margin:0 0 10px; font-size:18px; font-weight:600; }
+  .muted{ color:var(--muted); }
+
+  /* Sections */
+  .section{ display:none; }
+  .section.active{ display:block; }
+
+  /* Pairing overlay */
+  .overlay{
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    padding:28px; z-index:9999;
+    background:radial-gradient(60% 60% at 50% 50%, rgba(24,28,36,0.95), rgba(10,12,16,0.85));
+  }
+  .overlay.show{ display:flex; }
+
+  .popup{
+    width:min(560px, 92vw);
+    background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    border:1px solid rgba(90,200,250,0.25);
+    border-radius:20px; padding:20px 18px 16px;
+    box-shadow: var(--shadowA), var(--shadowB);
+    animation:pop .24s ease;
+    position:relative;
+  }
+  .popup::before{
+    content:"";
+    position:absolute; inset:-24px; border-radius:32px;
+    pointer-events:none;
+    background:
+      conic-gradient(from 180deg at 50% 50%, rgba(90,200,250,0.12), rgba(141,87,255,0.10), rgba(90,200,250,0.12));
+    filter:blur(30px); opacity:.7;
+    z-index:-1;
+    animation:halo 6s linear infinite;
+  }
+  @keyframes pop{ from{ transform:translateY(8px); opacity:0 } to{ transform:translateY(0); opacity:1 } }
+  @keyframes halo{ to { transform:rotate(360deg) } }
+
+  .popup-header{ display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .popup-title{ font-weight:700; font-size:18px; }
+  .popup-desc{ color:var(--muted); margin:6px 0 14px; line-height:1.5; }
+
+  .device-list{
+    display:flex; flex-direction:column; gap:8px; margin:12px 0 2px;
+    max-height:220px; overflow:auto; padding-right:4px;
+  }
+  .device-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.06);
+    border-radius:12px; padding:10px 12px;
+  }
+  .device-meta{ display:flex; flex-direction:column; }
+  .device-name{ font-weight:600 }
+  .device-sub{ font-size:12px; color:var(--muted) }
+  .radio{
+    width:18px; height:18px; border-radius:999px; border:2px solid var(--muted);
+    display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+    transition:border-color .2s ease, box-shadow .2s ease;
+  }
+  .radio[data-checked="true"]{
+    border-color:var(--accent);
+    box-shadow:0 0 0 4px rgba(90,200,250,0.18);
+  }
+  .radio-dot{ width:8px; height:8px; border-radius:999px; background:transparent }
+  .radio[data-checked="true"] .radio-dot{ background:var(--accent) }
+
+  .popup-actions{
+    display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:14px;
+  }
+  .ghost{
+    appearance:none; border:1px dashed rgba(255,255,255,0.18);
+    background:transparent; color:var(--muted); padding:10px 12px; border-radius:10px; cursor:pointer;
+  }
+  .primary{
+    appearance:none; border:1px solid rgba(90,200,250,0.35);
+    background:linear-gradient(180deg, rgba(90,200,250,0.22), rgba(141,87,255,0.18));
+    color:white; padding:10px 14px; border-radius:10px; cursor:pointer;
+    transition:filter .2s ease, transform .05s ease;
+  }
+  .primary:disabled{
+    opacity:.5; cursor:not-allowed;
+  }
+  .primary:active{ transform:translateY(1px) }
+
+  .kbd{
+    display:inline-block; padding:2px 6px; border-radius:6px; font-size:12px; color:#d9eaff;
+    border:1px solid rgba(90,200,250,0.35);
+    background:rgba(90,200,250,0.12);
+  }
+
+  /* Utility */
+  .row{ display:flex; gap:12px; align-items:center }
+  .grow{ flex:1 }
+  .right{ text-align:right }
+  a.inline{ color:#cfe8ff; text-decoration:none; border-bottom:1px dotted rgba(207,232,255,0.5) }
+
+  /* Scrollbar, because taste */
+  ::-webkit-scrollbar{ width:10px; height:10px }
+  ::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.08); border-radius:10px }
+  ::-webkit-scrollbar-track{ background:transparent }
+</style>
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" role="navigation" aria-label="Sidebar">
+    <div>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div class="title">JARVIS</div>
+      </div>
+      <div class="nav">
+        <button class="nav-btn active" data-section="conversations">
+          <span class="dot"></span> Conversations
+        </button>
+        <button class="nav-btn" data-section="tools">
+          <span class="dot"></span> Tools
+        </button>
+        <button class="nav-btn" data-section="metabot">
+          <span class="dot"></span> Metabot
+        </button>
+        <button class="nav-btn" data-section="settings">
+          <span class="dot"></span> Settings
+        </button>
+      </div>
+    </div>
+    <div class="account">
+      <div class="acct-card">
+        <div class="acct-name">Logan</div>
+        <div class="acct-row">
+          <div class="muted">Premium</div>
+          <button class="signout" title="Sign out">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <div class="top-left">
+        <div class="top-title" id="pageTitle">Conversations</div>
+        <span class="status-pill" id="pairStatus">Audio transmitter: not paired</span>
+      </div>
+      <div class="top-right row">
+        <button class="mic-btn" id="fakeMic">● Speak</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- Conversations -->
+      <section class="section active" id="conversations">
+        <div class="panel">
+          <h2>Conversation Feed</h2>
+          <div class="muted">Your chats will show here. For now it’s as empty as a meeting invite with “optional” in the subject.</div>
+        </div>
+        <div class="panel">
+          <h2>Quick Prompt</h2>
+          <div class="muted">Add your composer here later. Buttons, history, the usual civilized niceties.</div>
+        </div>
+      </section>
+
+      <!-- Tools -->
+      <section class="section" id="tools">
+        <div class="panel">
+          <h2>Available Tools</h2>
+          <div class="muted">Mock list: Speech-to-text, Text-to-speech, Transcribe file, Summarize URL, Vision, Automations.</div>
+        </div>
+        <div class="panel">
+          <h2>Workflows</h2>
+          <div class="muted">Drag-and-drop canvas or nodes can live here later. Pretend there’s a tasteful graph.</div>
+        </div>
+      </section>
+
+      <!-- Metabot -->
+      <section class="section" id="metabot">
+        <div class="panel">
+          <h2>Metabot</h2>
+          <div class="muted">Central brain settings. Model selection, temperature, context length. All the sliders you’ll forget you changed.</div>
+        </div>
+        <div class="panel">
+          <h2>Personas</h2>
+          <div class="muted">Persona presets, voice style, wake words, and other delightful illusions of control.</div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section class="section" id="settings">
+        <div class="panel">
+          <h2>General</h2>
+          <div class="muted">Theme, startup behavior, update channel, diagnostics.</div>
+        </div>
+        <div class="panel">
+          <h2>Audio</h2>
+          <div class="muted">Input, output, latency targets, noise suppression, wake threshold.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Pairing Overlay -->
+  <div class="overlay" id="pairOverlay" aria-modal="true" role="dialog" aria-labelledby="pairTitle">
+    <div class="popup" role="document">
+      <div class="popup-header">
+        <div class="logo" style="width:26px;height:26px;border-radius:8px"></div>
+        <div class="popup-title" id="pairTitle">Audio transmitter not paired</div>
+      </div>
+      <div class="popup-desc">
+        To use voice features, select a transmitter to pair with Jarvis. This is a demo list. Real pairing goes through your Electron Bluetooth logic or OS dialog.
+      </div>
+
+      <div class="row" style="margin-bottom:6px">
+        <div class="muted">Devices nearby</div>
+        <div class="grow"></div>
+        <button class="ghost" id="refreshBtn" title="Scan again">Refresh</button>
+      </div>
+
+      <div class="device-list" id="deviceList" tabindex="0" aria-label="Available devices">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="popup-actions">
+        <div class="muted">Press <span class="kbd">Enter</span> to confirm selection</div>
+        <div class="right">
+          <button class="primary" id="confirmBtn" disabled>Pair & Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // ----------------------------
+  // Configurable demo flag
+  // ----------------------------
+  let audio_transmitter_paired = false; // flip to true to suppress popup on launch
+
+  // Persist pairing state across reloads for convenience
+  const LS_KEY = "jarvis_paired";
+  if (localStorage.getItem(LS_KEY) === "true") audio_transmitter_paired = true;
+
+  // ----------------------------
+  // Sidebar navigation
+  // ----------------------------
+  const navButtons = document.querySelectorAll(".nav-btn");
+  const sections = document.querySelectorAll(".section");
+  const pageTitle = document.getElementById("pageTitle");
+
+  navButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.section;
+      navButtons.forEach(b => b.classList.toggle("active", b === btn));
+      sections.forEach(sec => sec.classList.toggle("active", sec.id === target));
+      pageTitle.textContent = btn.textContent.trim();
+    });
+  });
+
+  // ----------------------------
+  // Pairing overlay logic
+  // ----------------------------
+  const overlay = document.getElementById("pairOverlay");
+  const listEl = document.getElementById("deviceList");
+  const refreshBtn = document.getElementById("refreshBtn");
+  const confirmBtn = document.getElementById("confirmBtn");
+  const pairStatus = document.getElementById("pairStatus");
+
+  // Prevent ESC or outside click from closing the modal
+  document.addEventListener("keydown", (e) => {
+    if (overlay.classList.contains("show") && e.key === "Escape") {
+      e.preventDefault();
+    }
+  });
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) {
+      // ignore outside clicks to enforce selection
+      e.stopPropagation();
+    }
+  });
+
+  const fakeDevicesBase = [
+    { id:"esp32-01", name:"ESP32 Transmitter A", rssi:-41, codec:"SBC" },
+    { id:"esp32-02", name:"ESP32 Transmitter B", rssi:-58, codec:"SBC" },
+    { id:"esp32-03", name:"ESP32 Ultra-Low Latency", rssi:-35, codec:"SBC (mock)" }
+  ];
+
+  function signalBars(rssi){
+    if (rssi >= -45) return "Strong";
+    if (rssi >= -60) return "Medium";
+    return "Weak";
+  }
+
+  function renderDevices(devices){
+    listEl.innerHTML = "";
+    let selectedId = null;
+
+    devices.forEach(dev => {
+      const item = document.createElement("div");
+      item.className = "device-item";
+
+      const meta = document.createElement("div");
+      meta.className = "device-meta";
+      const name = document.createElement("div");
+      name.className = "device-name";
+      name.textContent = dev.name;
+      const sub = document.createElement("div");
+      sub.className = "device-sub";
+      sub.textContent = `${signalBars(dev.rssi)} signal • ${dev.codec}`;
+
+      meta.appendChild(name); meta.appendChild(sub);
+
+      const radio = document.createElement("div");
+      radio.className = "radio";
+      radio.setAttribute("role","radio");
+      radio.setAttribute("tabindex","0");
+      radio.dataset.id = dev.id;
+      radio.dataset.checked = "false";
+
+      const dot = document.createElement("div");
+      dot.className = "radio-dot";
+      radio.appendChild(dot);
+
+      const check = () => {
+        // uncheck all
+        document.querySelectorAll(".radio").forEach(r => r.dataset.checked = "false");
+        radio.dataset.checked = "true";
+        selectedId = dev.id;
+        confirmBtn.disabled = false;
+      };
+
+      radio.addEventListener("click", check);
+      radio.addEventListener("keydown", (e)=>{ if (e.key === " " || e.key === "Enter"){ e.preventDefault(); check(); }});
+      item.addEventListener("click", (e) => {
+        // Allow clicking the row to select
+        if (!radio.contains(e.target)) check();
+      });
+
+      item.appendChild(meta);
+      item.appendChild(radio);
+      listEl.appendChild(item);
+    });
+
+    // Enter to confirm
+    listEl.onkeydown = (e) => {
+      if (e.key === "Enter" && !confirmBtn.disabled) {
+        confirmBtn.click();
+      }
+    };
+
+    confirmBtn.onclick = () => {
+      if (!selectedId) return;
+      // Fake pairing work
+      pairStatus.textContent = `Audio transmitter: paired (${selectedId})`;
+      overlay.classList.remove("show");
+      audio_transmitter_paired = true;
+      localStorage.setItem(LS_KEY, "true");
+    };
+  }
+
+  function randomizeRSSI(base){
+    return base.map(d => ({...d, rssi: d.rssi + Math.floor((Math.random()*8)-4)}));
+  }
+
+  function showOverlayIfNeeded(){
+    if (!audio_transmitter_paired){
+      overlay.classList.add("show");
+      confirmBtn.disabled = true;
+      renderDevices(randomizeRSSI(fakeDevicesBase));
+    }
+  }
+
+  refreshBtn.addEventListener("click", ()=>{
+    confirmBtn.disabled = true;
+    renderDevices(randomizeRSSI(fakeDevicesBase).sort((a,b)=>a.rssi-b.rssi));
+  });
+
+  // ----------------------------
+  // Boot
+  // ----------------------------
+  window.addEventListener("DOMContentLoaded", () => {
+    showOverlayIfNeeded();
+  });
+
+  // Demo mic button
+  document.getElementById("fakeMic").addEventListener("click", ()=>{
+    // Placeholder for Electron IPC call to start/stop capture
+    // ipcRenderer.send('mic-toggle')
+    const b = document.getElementById("fakeMic");
+    b.textContent = b.textContent.includes("●") ? "■ Stop" : "● Speak";
+  });
+
+  // Sign out, purely cosmetic
+  document.querySelector(".signout").addEventListener("click", ()=>{
+    alert("Sign-out clicked. Wire this to your auth flow.");
+  });
+</script>
+</body>
+</html>

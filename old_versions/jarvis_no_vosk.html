@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jarvis</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #00eaff;
+            --primary-light: #c1e1e3;
+            --background: rgb(45, 41, 41);
+            --text: #f1f2f3;
+        }
+ 
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+ 
+        body {
+            background-color: var(--background);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+ 
+        .camera-container {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 200px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+ 
+        .camera-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 10px;
+            background-color: #2d2d2d;
+            color: white;
+        }
+ 
+        .camera-header select {
+            font-size: 12px;
+            padding: 2px;
+        }
+ 
+        #video {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            background-color: #000;
+        }
+ 
+        .hide-camera {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+ 
+        .orb-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 60vh;
+        }
+ 
+        .orb {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background-color: var(--background);
+            border: 4px solid var(--primary);
+            box-shadow: 0 0 30px var(--primary-light);
+            margin-bottom: 40px;
+            transition: all 0.3s ease;
+        }
+ 
+        .orb.pulsating {
+            animation: pulse 1.5s infinite alternate;
+        }
+ 
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 30px var(--primary-light);
+            }
+            100% {
+                transform: scale(1.1);
+                box-shadow: 0 0 50px var(--primary);
+            }
+        }
+ 
+        .response-text {
+            max-width: 80%;
+            text-align: center;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 40px;
+            min-height: 60px;
+        }
+ 
+        .input-container {
+            position: fixed;
+            width: 60%;
+            display: flex;
+            align-items: center;
+            bottom: 10vh;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+ 
+        #maintxtbox {
+            background-color: var(--background);
+            color: var(--text);
+            flex: 1;
+            border-radius: 8px;
+            padding: 20px 15px;
+            width: 50vw;
+ 
+            border: 1px solid var(--text);
+            font-size: 18px;
+            outline: none;
+        }
+/*
+        #maintxtbox:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.2);
+        } */
+ 
+        .voice-button {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-size: 20px;
+            cursor: pointer;
+            margin-left: 10px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+ 
+        .hidden {
+            display: none !important;
+        }
+ 
+        .loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.3);
+            z-index: 999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+ 
+        #loader {
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 5px solid var(--primary);
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+ 
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <script src="https://code.responsivevoice.org/responsivevoice.js?key=Vs2JJjPn"></script>
+   
+    <!-- Camera Container -->
+     
+    <!-- <div class="camera-container" id="cameraContainer">
+        <div class="camera-header">
+            <select id="cameraSelect"></select>
+            <button class="hide-camera" id="toggleCamera">
+                <i class="fas fa-eye-slash"></i>
+            </button>
+        </div>
+        <video id="video" autoplay playsinline></video>
+    </div> -->
+ 
+    <!-- Main Orb and Response -->
+    <div class="orb-container">
+        <div class="orb" id="aiOrb"></div>
+        <div class="response-text" id="responseText"></div>
+    </div>
+ 
+    <!-- Input Container -->
+    <div class="input-container">
+        <input id="maintxtbox" placeholder="Ask JARVIS anything..." onkeydown="search(event)">
+        <button class="voice-button" id="voiceButton">
+            <i class="fas fa-microphone"></i>
+        </button>
+    </div>
+ 
+    <!-- Loading Overlay -->
+    <div class="loader-overlay hidden" id="loaderOverlay">
+        <div id="loader"></div>
+    </div>
+ 
+    <script>
+            // define the base URL for the YouTube Data API search endpoint
+const apiUrl = 'https://www.googleapis.com/youtube/v3/search';
+ 
+// replace with your YouTube Data API key
+const apiKey = 'AIzaSyB3Yjwk4B77RMa8z2sQjtbL66xzZ-vZZ1g';
+        // Socket.io connection
+        var socket = io();
+        var recentwindow;
+        socket.on('openTab', function(msg) {
+            console.log("Open tab message received: " + msg);
+            recentwindow = window.open(msg, '_blank');
+        });
+        socket.on('closeTab', function(msg) {
+            console.log("Closing tab");
+            recentwindow.close();
+        });
+        socket.on('playVideo', function(msg) {
+            console.log("Open video message received: " + msg);
+            getFirstYouTubeVideoUrl(msg).then(function(videoUrl) {
+                if (videoUrl) {
+                    window.open(videoUrl, '_blank');
+                } else {
+                    console.log("No video found for the query: " + msg);
+                }
+            });
+        });
+        // Voice synthesis setup
+        let _speechSynth = window.speechSynthesis;
+        let _voices = [];
+        const _cache = {};
+ 
+        function loadVoicesWhenAvailable(onComplete = () => {}) {
+            _speechSynth = window.speechSynthesis;
+            const voices = _speechSynth.getVoices();
+ 
+            if (voices.length !== 0) {
+                _voices = voices;
+                onComplete();
+            } else {
+                return setTimeout(function() { loadVoicesWhenAvailable(onComplete) }, 100);
+            }
+        }
+ 
+        function getVoices(locale) {
+            if (!_speechSynth) {
+                throw new Error('Browser does not support speech synthesis');
+            }
+            if (_cache[locale]) return _cache[locale];
+ 
+            _cache[locale] = _voices.filter(voice => voice.lang === locale);
+            return _cache[locale];
+        }
+ 
+        function playByText(locale, text, onEnd) {
+            const voices = getVoices(locale);
+            const utterance = new window.SpeechSynthesisUtterance();
+            if (voices && voices.length > 0) {
+                utterance.voice = voices[0];
+            }
+            utterance.pitch = 0.8;
+            utterance.rate = 1;
+            utterance.volume = 1;
+            utterance.text = text;
+            utterance.lang = locale;
+ 
+ 
+ 
+            _speechSynth.cancel();
+            _speechSynth.speak(utterance);
+        }
+ 
+        // Load voices on document ready
+        loadVoicesWhenAvailable(function() {
+            console.log("Voices loaded");
+        });
+ 
+        // Camera setup
+        const video = document.getElementById("video");
+        const cameraSelect = document.getElementById("cameraSelect");
+        const toggleCameraBtn = document.getElementById("toggleCamera");
+        const cameraContainer = document.getElementById("cameraContainer");
+/*
+        async function getCameras() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+ 
+                cameraSelect.innerHTML = "";
+                videoDevices.forEach((device, index) => {
+                    const option = document.createElement("option");
+                    option.value = device.deviceId;
+                    option.textContent = device.label || `Camera ${index + 1}`;
+                    cameraSelect.appendChild(option);
+                });
+ 
+                if (videoDevices.length > 0) {
+                    startCamera(videoDevices[0].deviceId);
+                }
+            } catch (err) {
+                console.error("Error enumerating devices:", err);
+            }
+        }
+ 
+        async function startCamera(deviceId) {
+            if (!deviceId) return;
+            const constraints = { video: { deviceId: { exact: deviceId } } };
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = stream;
+            } catch (err) {
+                console.error("Error accessing camera:", err);
+            }
+        }
+ 
+        // Toggle camera visibility
+        if (toggleCameraBtn) {
+            toggleCameraBtn.addEventListener("click", () => {
+                if (video.style.display === "none") {
+                    video.style.display = "block";
+                    toggleCameraBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
+                } else {
+                    video.style.display = "none";
+                    toggleCameraBtn.innerHTML = '<i class="fas fa-eye"></i>';
+                }
+            });
+        }
+ 
+        if (cameraSelect) {
+            cameraSelect.addEventListener("change", () => {
+                startCamera(cameraSelect.value);
+            });
+        }
+ 
+        // Initialize cameras
+        getCameras();
+*/
+        // Canvas for image capture
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+ 
+        // Speech recognition setup
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || window.mozSpeechRecognition || window.msSpeechRecognition;
+       var recognition; 
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+ 
+            const voiceButton = document.getElementById('voiceButton');
+            let isListening = false;
+ 
+            recognition.onstart = () => {
+                if (voiceButton) {
+                    voiceButton.innerHTML = '<i class="fas fa-microphone"></i>';
+                }
+                isListening = true;
+            };
+ var flipflop = false; 
+            recognition.onresult = (event) => {
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript.trim();
+                   
+                    if (event.results[i].isFinal) {
+                        console.log("Final transcript: " + transcript);
+                        if (transcript.toLowerCase().includes("sleep")) {
+                            flipflop = false; 
+                                responsiveVoice.speak("Going to sleep now, sir. ", "UK English Male", {onend: stopanimation, pitch: 1.15});
+                                document.getElementById("responseText").innerHTML = "Going to sleep...";
+                        }
+                        
+                        if (transcript.toLowerCase().includes("jarvis")) {
+                            const ask = transcript.toLowerCase().replace("jarvis", "").trim();
+                            console.log("User voice request: " + ask);
+                            window.speechSynthesis.cancel();
+                            captureAndSend(ask);
+                            showLoader();
+                            const inputBox = document.getElementById("maintxtbox");
+                            if (inputBox) {
+                                inputBox.value = "";
+                            }
+                            flipflop = true; 
+                        } else if (flipflop == true) {
+                                                        const ask = transcript.toLowerCase().replace("jarvis", "").trim();
+                            console.log("User voice request: " + ask);
+                            window.speechSynthesis.cancel();
+                            captureAndSend(ask);
+                            showLoader();
+                            const inputBox = document.getElementById("maintxtbox");
+                            if (inputBox) {
+                                inputBox.value = "";
+                            }
+                        }
+                    }
+                }
+            };
+ 
+            recognition.onend = () => {
+                if (voiceButton) {
+                    voiceButton.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+                }
+                // Restart recognition to keep it continuous if it was active
+                if (isListening) {
+                    if (!isSpeaking) {
+                    recognition.start();
+                    }
+                }
+            };
+ 
+            if (voiceButton) {
+                voiceButton.addEventListener('click', () => {
+ 
+                    if (isListening) {
+                        console.log("stopping recognition")
+                        recognition.stop();
+                        isListening = false;
+                    } else {
+                        console.log("starting recognition")
+                        recognition.start();
+                        isListening = true;
+                    }
+                });
+            }
+        } else {
+            console.warn("Speech recognition not supported in this browser");
+            const voiceButton = document.getElementById('voiceButton');
+            if (voiceButton) {
+                voiceButton.style.display = "none";
+            }
+        }
+        async function getFirstYouTubeVideoUrl(query) {
+  const url = `${apiUrl}?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=1&key=${apiKey}`;
+ 
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+ 
+    // check if the response contains valid video items
+    if (data.items && data.items.length > 0 && data.items[0].id.videoId) {
+      const videoId = data.items[0].id.videoId;
+      return `https://www.youtube.com/watch?v=${videoId}`;
+    } else {
+      console.log('No valid video found for the query:', query);
+      return null;
+    }
+  } catch (error) {
+    console.error('Error fetching YouTube data:', error);
+    return null;
+  }
+}
+        // Text input handling
+        function search(event) {
+            if (event.key === 'Enter') {
+                window.speechSynthesis.cancel();
+                showLoader();
+                const inputBox = document.getElementById("maintxtbox");
+                if (inputBox) {
+                    const userInput = inputBox.value;
+                    captureAndSend(userInput);
+                    inputBox.value = "";
+                }
+            }
+        }
+ 
+        // Loading indicator
+        function showLoader() {
+            const loaderOverlay = document.getElementById("loaderOverlay");
+            if (loaderOverlay) {
+                loaderOverlay.classList.remove("hidden");
+            }
+        }
+ 
+        function hideLoader() {
+            const loaderOverlay = document.getElementById("loaderOverlay");
+            if (loaderOverlay) {
+                loaderOverlay.classList.add("hidden");
+            }
+        }
+ 
+        function removeBacktickText(text) {
+            return text.replace(/```[\s\S]*?```/g, '');
+        }
+ 
+        // Image capture and AI interaction
+        async function captureAndSend(prompt) {
+ 
+            // Send to backend
+            try {
+                const response = await fetch("/analyzee", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ prompt })
+                });
+ 
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let responseText = '';
+ 
+                var currentResponse = '';
+ 
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+ 
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+ 
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6);
+                            if (data === '[DONE]') {
+                                                // Start orb pulsations
+                const aiOrb = document.getElementById('aiOrb');
+                aiOrb.classList.add('pulsating');
+                                hideLoader();
+                                break;
+                            } else if (data === '[ERROR]') {
+                                hideLoader();
+                                stopanimation();
+                                const responseText = document.getElementById("responseText");
+                                if (responseText) {
+                                    responseText.textContent = "Error processing request";
+                                }
+                                break;
+                            }
+ 
+                            try {
+                                const parsedData = JSON.parse(data);
+                                if (parsedData.word) {
+                                    hideLoader();
+                                    responseText += parsedData.word;
+                                    currentResponse += parsedData.word;
+                                    if (parsedData.word.includes("}")) {
+                                        const aiOrb = document.getElementById('aiOrb');
+                                        aiOrb.classList.add('pulsating');
+                                        var newresponse = removeCurlyBrackets(responseText).replace("}", "");
+                                                                   // Pause recognition before speaking
+                                            recognition.stop();
+                                        isSpeaking = true;
+
+                                        responsiveVoice.speak(newresponse, "UK English Male", { onend: () => stopanimation(), pitch: 1.15 });
+                                        responseText = "";
+                                        currentResponse += ". "
+                                    }
+                                    // Update the response text
+                                    const responseTextElement = document.getElementById("responseText");
+                                    if (responseTextElement) {
+                                        responseTextElement.textContent = currentResponse;
+                                    }
+                                }
+                            } catch (e) {
+                                console.error('Error parsing data:', e);
+                            }
+                        }
+                    }
+                }
+ 
+                // Speak the final response
+                const filteredMsg = removeBacktickText(responseText);
+                var newresponse = removeCurlyBrackets(filteredMsg).replace("}", "");
+                const aiOrb = document.getElementById('aiOrb');
+                aiOrb.classList.add('pulsating');
+                console.time("Speak Time"); 
+                // Pause recognition before speaking
+                isSpeaking = true;
+                recognition.stop();
+                responsiveVoice.speak(newresponse, "UK English Male", { onend: () => stopanimation(), pitch: 1.15 });
+ 
+            } catch (error) {
+                console.error("Error sending request:", error);
+                hideLoader();
+                const responseText = document.getElementById("responseText");
+                if (responseText) {
+                    responseText.textContent = "Error processing request";
+                }
+            }
+        }
+        function removeCurlyBrackets(text) {
+    return text.replace(/\{[^}]*\}/g, '').trim();
+}
+ 
+        function stopanimation() {
+                        console.timeEnd("Speak Time");
+            console.log("Stopping animation");
+            const aiOrb = document.getElementById('aiOrb');
+            aiOrb.classList.remove('pulsating');
+                        // Resume recognition after animation stopsf
+            isSpeaking = false;
+            recognition.start();
+            console.log("Recognition state: ", recognition); 
+        }
+    </script>
+</body>
+</html>
+ 
